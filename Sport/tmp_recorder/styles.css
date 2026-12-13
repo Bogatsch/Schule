@@ -1360,25 +1360,9 @@ input.gallery-card-selection,
 }
 
 .gallery-selection-icon-button .download-action-icon,
-.gallery-selection-icon-button .upload-action-icon,
 .gallery-selection-icon-button .delete-action-icon {
   width: 22px;
   height: 22px;
-}
-
-.gallery-upload-status {
-  margin: 0 0 1rem;
-  color: var(--teal);
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-
-.gallery-upload-status:empty {
-  display: none;
-}
-
-.gallery-upload-status[data-status="error"] {
-  color: var(--coral-dark);
 }
 
 .gallery-empty {
@@ -1926,132 +1910,6 @@ input.gallery-card-selection {
   font-size: 0.75rem;
 }
 
-.webdav-qr-display {
-  width: min(100%, 232px);
-  justify-self: center;
-}
-
-.webdav-qr-display canvas {
-  display: block;
-  width: 100%;
-  height: auto;
-  image-rendering: pixelated;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-
-.webdav-pin {
-  margin: 0.65rem 0 0;
-  color: var(--teal);
-  text-align: center;
-}
-
-.webdav-pin strong {
-  display: block;
-  font-size: 1.65rem;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.16em;
-}
-
-.webdav-management-actions {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 0.65rem;
-}
-
-.webdav-management-actions .secondary-action {
-  min-width: 0;
-  min-height: 48px;
-  padding-inline: 0.6rem;
-  justify-content: center;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.page-freeze {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  grid-template-rows: 1fr auto;
-  justify-items: center;
-  gap: 1rem;
-  padding: max(0.7rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
-  overflow: auto;
-  overscroll-behavior: contain;
-  background: var(--paper);
-}
-
-.page-freeze-content {
-  align-self: center;
-  min-width: 0;
-  max-width: 100%;
-  text-align: center;
-}
-
-.page-freeze h1 {
-  margin: 0 0 0.55rem;
-  font-size: clamp(1.05rem, 2.6vw, 1.35rem);
-  color: var(--teal);
-}
-
-.page-freeze-qr {
-  display: grid;
-  justify-items: center;
-  margin: 0;
-}
-
-.page-freeze-qr canvas {
-  display: block;
-  width: min(82vw, 36rem);
-  width: clamp(8rem, min(82vw, calc(100dvh - 15rem)), 36rem);
-  max-width: 100%;
-  height: auto;
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  image-rendering: pixelated;
-}
-
-.page-freeze-qr strong {
-  font-size: clamp(1.7rem, 4vw, 2.35rem);
-}
-
-.page-freeze-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 0.55rem;
-  width: min(100%, 32rem);
-}
-
-.page-freeze-form button {
-  min-height: 52px;
-}
-
-.page-freeze-form .dialog-status {
-  grid-column: 1 / -1;
-}
-
-.webdav-checkbox {
-  display: flex;
-  min-height: 44px;
-  align-items: center;
-  gap: 0.55rem;
-  color: var(--teal);
-  font-size: 0.88rem;
-  font-weight: 700;
-}
-
-.webdav-checkbox input {
-  flex: 0 0 auto;
-  width: 1.15rem;
-  height: 1.15rem;
-  accent-color: var(--teal);
-}
-
 .account-reset-panel {
   gap: 1rem;
   padding-top: 0.35rem;
@@ -2343,7 +2201,6 @@ input.gallery-card-selection {
 
 .annotation-action-icon,
 .download-action-icon,
-.upload-action-icon,
 .delete-action-icon {
   position: relative;
   display: inline-block;
@@ -2386,24 +2243,7 @@ input.gallery-card-selection {
   box-shadow: -4px 7px 0 -1px currentcolor, 4px 7px 0 -1px currentcolor;
 }
 
-.upload-action-icon {
-  background: linear-gradient(currentcolor, currentcolor) center 3px / 2px 11px no-repeat;
-}
-
-.upload-action-icon::before {
-  position: absolute;
-  top: 2px;
-  left: 7px;
-  width: 8px;
-  height: 8px;
-  content: "";
-  border-top: 2px solid currentcolor;
-  border-left: 2px solid currentcolor;
-  transform: rotate(45deg);
-}
-
-.download-action-icon::after,
-.upload-action-icon::after {
+.download-action-icon::after {
   position: absolute;
   right: 1px;
   bottom: 1px;

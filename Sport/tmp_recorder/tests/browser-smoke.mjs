@@ -85,6 +85,11 @@ const mimeTypes = {
 const webServer = createServer(async (request, response) => {
   try {
     const requestUrl = new URL(request.url, 'http://127.0.0.1');
+    if (requestUrl.pathname === '/upgrade-test.html') {
+      response.writeHead(200, { 'Content-Type': 'text/html' });
+      response.end('<!doctype html><link rel="icon" href="data:,">');
+      return;
+    }
     const pathname = requestUrl.pathname === '/' ? '/index.html' : requestUrl.pathname;
     const normalized = path.posix.normalize(decodeURIComponent(pathname)).replace(/^\.\.\//, '');
     const filePath = path.resolve(appRoot, `.${normalized}`);
@@ -421,14 +426,44 @@ async function screenshot(fileName) {
 }
 
 const results = [];
-let lifecycleAutomated = false;
 
 try {
   await setViewport(1024, 1366);
+  // Simuliere ein Update von Version 2 mit gespeichertem Zugang und lokaler Galerie.
+  await navigate(appUrl + 'upgrade-test.html');
+  await evaluate(`new Promise((resolve, reject) => {
+    const request = indexedDB.open('sportkamera-media-idb-v1', 2);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      db.createObjectStore('metadata', { keyPath: 'id' });
+      db.createObjectStore('media').put(new Blob(['test']), 'probe');
+      const settings = db.createObjectStore('settings');
+      settings.put('test', 'webdav-settings');
+      settings.put('opfs', 'storage-backend');
+    };
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => { request.result.close(); resolve(true); };
+  })`);
   await navigate();
   await waitFor(`document.querySelector('#account-dialog').open
     && !document.querySelector('#account-setup-step').hidden`);
+  assert.deepEqual(await evaluate(`new Promise((resolve, reject) => {
+    const request = indexedDB.open('sportkamera-media-idb-v1');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction(['settings', 'media']);
+      const settings = tx.objectStore('settings');
+      const credential = settings.count('webdav-settings');
+      const backend = settings.get('storage-backend');
+      const media = tx.objectStore('media').get('probe');
+      tx.oncomplete = () => { db.close(); resolve([credential.result, backend.result, media.result.size]); };
+      tx.onabort = () => reject(tx.error);
+    };
+  })`), [0, 'opfs', 4]);
+  results.push('Upgrade entfernt den alten Serverzugang und erhält die lokalen Medien');
   await click('#account-close');
+  assert.ok(await evaluate(`document.querySelector('.app-shell').getClientRects().length > 0`));
 
   const initial = await evaluate(`({
     title: document.title,
@@ -735,21 +770,17 @@ try {
   await waitFor(`document.body.dataset.view === 'camera' && !document.querySelector('#capture-button').disabled`);
   await click('#capture-button');
   await waitFor(`!document.querySelector('#recording-indicator').hidden`);
+  const otherTab = await client.send('Target.createTarget', { url: 'about:blank' });
   try {
-    await client.send('Page.setWebLifecycleState', { state: 'frozen' });
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    await client.send('Page.setWebLifecycleState', { state: 'active' });
-    await client.send('Page.bringToFront');
-    await waitFor(`document.body.dataset.view === 'start' && document.querySelector('#live-video').srcObject === null`);
-    lifecycleAutomated = true;
-    results.push('Bereinigung beim Wechsel in den Hintergrund');
-  } catch {
-    await reload();
+    await client.send('Target.activateTarget', { targetId: otherTab.targetId });
+    await waitFor(`document.hidden && document.body.dataset.view === 'start'
+      && document.querySelector('#live-video').srcObject === null`);
+  } finally {
+    await client.send('Target.activateTarget', { targetId: target.id });
+    await client.send('Target.closeTarget', { targetId: otherTab.targetId });
   }
-
-  if (await evaluate(`document.body.dataset.view !== 'start'`)) {
-    await reload();
-  }
+  await waitFor(`document.visibilityState === 'visible'`);
+  results.push('Bereinigung beim Wechsel in den Hintergrund');
   await click('[data-start-mode="photo"]');
   await waitFor(`!document.querySelector('#capture-button').disabled && document.querySelector('#live-video').videoWidth > 0`);
   await click('#capture-button');
@@ -795,7 +826,7 @@ try {
       'Sprungwurf Test'
     );
 
-    await click('.gallery-card[data-kind="video"] [data-gallery-action="view"]');
+    await click('.gallery-card[data-kind="video"] .gallery-card-preview[data-gallery-action="view"]');
     await waitFor(`document.querySelector('#gallery-viewer-dialog').open
       && document.querySelector('#gallery-viewer-video').src.startsWith('blob:')`);
     await click('#gallery-play-button');
@@ -1074,9 +1105,6 @@ try {
 
   console.log(`Browser-Abnahme erfolgreich: ${results.length} Prüfpunkte.`);
   results.forEach((result) => console.log(`✓ ${result}`));
-  if (!lifecycleAutomated) {
-    console.log('HINWEIS: Der Browser stellte keine automatisierbare Hintergrund-Lebenszyklusfunktion bereit.');
-  }
   console.log(`SCREENSHOT_PORTRAIT=${portraitScreenshot}`);
   console.log(`SCREENSHOT_PREVIEW=${videoPreviewScreenshot}`);
   console.log(`SCREENSHOT_ANNOTATION=${compactAnnotationScreenshot}`);

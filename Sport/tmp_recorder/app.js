@@ -20,10 +20,6 @@ import {
 import { setupVideoAnnotation } from './annotation.js?v=29';
 import { convertWebMToMp4, isWebMVideo } from './video-converter.js?v=35';
 import { createZip } from './zip-utils.js?v=33';
-import { createWebDavUpload } from './webdav-upload.js?v=8';
-import { drawSubmissionQr } from './webdav-qr.js?v=3';
-import { createPageFreeze } from './page-freeze.js?v=1';
-import { createClientPairing } from './client-pairing.js?v=4';
 import { GUIDE_TREE } from './pages/leitbilder/guide-tree.js?v=e354de49';
 import {
   deleteMedia,
@@ -31,12 +27,11 @@ import {
   getStorageEstimate,
   isMediaStoreSupported,
   listMedia,
-  readWebDavSettings,
+  prepareMediaStore,
   requestPersistentStorage,
   resetMediaStore,
-  saveMedia,
-  writeWebDavSettings
-} from './media-store.js?v=32';
+  saveMedia
+} from './media-store.js?v=33';
 import {
   authenticateWithPlatform,
   enrollPlatformCredential,
@@ -176,15 +171,11 @@ const elements = {
   gallerySelectAll: document.querySelector('#gallery-select-all'),
   gallerySelectionCount: document.querySelector('#gallery-selection-count'),
   galleryDownloadSelected: document.querySelector('#gallery-download-selected'),
-  galleryUploadSelected: document.querySelector('#gallery-upload-selected'),
-  galleryUploadStatus: document.querySelector('#gallery-upload-status'),
   galleryDeleteSelected: document.querySelector('#gallery-delete-selected'),
   accountDialog: document.querySelector('#account-dialog'),
   accountClose: document.querySelector('#account-close'),
   accountLoginTab: document.querySelector('#account-login-tab'),
   accountResetTab: document.querySelector('#account-reset-tab'),
-  accountWebDavTab: document.querySelector('#account-webdav-tab'),
-  accountWebDavForm: document.querySelector('#account-webdav-form'),
   accountLoginForm: document.querySelector('#account-login-form'),
   accountLoginPanel: document.querySelector('#account-login-panel'),
   accountAuthenticatedStep: document.querySelector('#account-authenticated-step'),
@@ -205,22 +196,6 @@ const elements = {
   accountResetConfirmation: document.querySelector('#account-reset-confirmation'),
   accountResetSubmit: document.querySelector('#account-reset-submit'),
   accountStatus: document.querySelector('#account-status'),
-  webDavNewTarget: document.querySelector('#webdav-new-target'),
-  webDavUrl: document.querySelector('#webdav-url'),
-  webDavUsername: document.querySelector('#webdav-username'),
-  webDavRemember: document.querySelector('#webdav-remember'),
-  webDavPasswordField: document.querySelector('#webdav-password-field'),
-  webDavPassword: document.querySelector('#webdav-password'),
-  webDavConnectActions: document.querySelector('#webdav-connect-actions'),
-  webDavManagementActions: document.querySelector('#webdav-management-actions'),
-  webDavQrDisplay: document.querySelector('#webdav-qr-display'),
-  webDavQrCanvas: document.querySelector('#webdav-qr'),
-  webDavPin: document.querySelector('#webdav-pin'),
-  webDavConnect: document.querySelector('#webdav-connect'),
-  webDavForgetPassword: document.querySelector('#webdav-forget-password'),
-  webDavForget: document.querySelector('#webdav-forget'),
-  webDavFreeze: document.querySelector('#webdav-freeze'),
-  webDavStatus: document.querySelector('#webdav-status'),
   galleryViewerDialog: document.querySelector('#gallery-viewer-dialog'),
   galleryViewerClose: document.querySelector('#gallery-viewer-close'),
   galleryViewerTitle: document.querySelector('#gallery-viewer-title'),
@@ -273,7 +248,6 @@ const views = {
 
 const accountPanels = {
   login: { tab: elements.accountLoginTab, form: elements.accountLoginForm },
-  webdav: { tab: elements.accountWebDavTab, form: elements.accountWebDavForm },
   reset: { tab: elements.accountResetTab, form: elements.accountResetForm }
 };
 
@@ -335,22 +309,6 @@ const galleryCardObjectUrls = new Set();
 const galleryLoadedMedia = new Map();
 const delayedDownloadObjectUrls = new Set();
 const annotation = setupVideoAnnotation({ statusElement: elements.previewStatus });
-let webDavQr = null;
-let webDavQrJob = null;
-let webDavQrError = '';
-const webDav = createWebDavUpload({
-  getMedia,
-  readSettings: readWebDavSettings,
-  writeSettings: writeWebDavSettings,
-  onChange: renderWebDav,
-  onSettingsChange: () => accountSyncChannel?.postMessage({ type: 'webdav-settings' })
-});
-const pageFreeze = createPageFreeze({
-  appShell: document.querySelector('#app-shell'),
-  view: document.querySelector('#page-freeze'),
-  verifyPassword,
-  onUnlock: restoreAfterPageFreeze
-});
 
 let accountSyncChannel = null;
 if ('BroadcastChannel' in window) {
@@ -1737,7 +1695,6 @@ function updateComparisonPlayButton() {
 
 function updateProtectedAccessUI() {
   elements.galleryEntry.hidden = !teacherMode;
-  elements.accountWebDavTab.hidden = !teacherMode;
   elements.settingsButton.dataset.authenticated = String(teacherMode);
   elements.settingsButton.setAttribute(
     'aria-label',
@@ -1747,111 +1704,13 @@ function updateProtectedAccessUI() {
   );
 }
 
-function renderWebDav({ target, connectionId, ready, remembered, connecting, uploading, status, error }) {
-  pageFreeze.updateConnection(connectionId, ready);
-  if (!ready || webDavQr?.connectionId !== connectionId) webDavQr = null;
-  if (!ready || (webDavQrJob && webDavQrJob.connectionId !== connectionId)) clearWebDavQrJob();
-  if (ready && !connecting && !uploading && !webDavQr && !webDavQrJob && !webDavQrError
-    && teacherMode && elements.accountDialog.open && !elements.accountWebDavForm.hidden) {
-    void generateWebDavQr(connectionId);
-  }
-  const busy = connecting || uploading;
-  elements.webDavNewTarget.hidden = Boolean(target);
-  elements.webDavPasswordField.hidden = ready;
-  elements.webDavConnectActions.hidden = ready;
-  elements.webDavManagementActions.hidden = !target;
-  elements.webDavForgetPassword.hidden = !ready && !remembered;
-  elements.webDavForget.hidden = !target;
-  elements.webDavFreeze.hidden = !webDavQr;
-  elements.webDavQrDisplay.hidden = !webDavQr;
-  elements.webDavPin.textContent = webDavQr?.pin ?? '';
-  elements.webDavUrl.disabled = busy || Boolean(target);
-  elements.webDavUsername.disabled = busy || Boolean(target);
-  elements.webDavRemember.disabled = busy || ready;
-  elements.webDavPassword.disabled = busy || ready;
-  elements.webDavConnect.disabled = busy || ready;
-  elements.webDavForget.disabled = busy;
-  elements.webDavForgetPassword.disabled = busy;
-  elements.webDavFreeze.disabled = busy;
-  if (!webDavQr && elements.webDavQrCanvas.width) {
-    elements.webDavQrCanvas.width = 0;
-    elements.webDavQrCanvas.height = 0;
-  }
-  const qrStatus = webDavQrJob ? 'QR-Code und Zahlencode werden erstellt …' : webDavQrError;
-  elements.webDavStatus.textContent = ready && !error ? qrStatus : status;
-  elements.webDavStatus.dataset.status = error || webDavQrError ? 'error' : '';
-  elements.webDavStatus.hidden = !elements.webDavStatus.textContent;
-  updateGalleryUploadButton();
-}
-
-function clearWebDavQrJob() {
-  webDavQrJob = null;
-  webDavQrError = '';
-}
-
-async function generateWebDavQr(connectionId) {
-  const job = { connectionId };
-  webDavQrJob = job;
-  try {
-    const access = await webDav.readAccess();
-    if (webDavQrJob !== job) return;
-    const { link, pin } = await createClientPairing(access);
-    if (webDavQrJob !== job) return;
-    drawSubmissionQr(elements.webDavQrCanvas, link);
-    webDavQr = { connectionId, link, pin };
-  } catch (error) {
-    if (webDavQrJob === job) webDavQrError = error.message;
-  } finally {
-    if (webDavQrJob === job) {
-      webDavQrJob = null;
-      renderWebDav(webDav.getState());
-    }
-  }
-}
-
-function freezeWebDavPage() {
-  if (!teacherMode || !elements.accountDialog.open || elements.accountWebDavForm.hidden
-    || !webDavQr || elements.webDavFreeze.disabled) return;
-  const { passwordAvailable, passwordConfigured } = getTeacherAuthState();
-  if (!passwordAvailable || !passwordConfigured) return;
-  const submission = webDavQr;
-  exitTeacherMode({ restoreFocus: false });
-  pageFreeze.setPasswordAvailable(true);
-  pageFreeze.lock(submission);
-}
-
-function restoreAfterPageFreeze(submission) {
-  const { ready, connectionId } = webDav.getState();
-  if (submission && ready && submission.connectionId === connectionId) {
-    drawSubmissionQr(elements.webDavQrCanvas, submission.link);
-    webDavQr = submission;
-  }
-  activateProtectedAccess({ focusGallery: false });
-  openAccountDialog('webdav');
-}
-
-function focusWebDavPanel() {
-  const { ready, target } = webDav.getState();
-  let field = target ? elements.webDavPassword : elements.webDavUrl;
-  if (ready) {
-    field = webDavQr ? elements.webDavPin : elements.webDavForgetPassword;
-  }
-  field.focus({ preventScroll: true });
-}
-
 function setAccountPanel(panel, { focus = false } = {}) {
-  if (panel !== 'webdav') {
-    webDav.cancelConnection();
-    elements.webDavPassword.value = '';
-    clearWebDavQrJob();
-  }
   for (const [name, { tab, form }] of Object.entries(accountPanels)) {
     const selected = name === panel;
     form.hidden = !selected;
     tab.setAttribute('aria-selected', String(selected));
     tab.tabIndex = selected ? 0 : -1;
   }
-  renderWebDav(webDav.getState());
   elements.accountStatus.textContent = '';
   elements.accountStatus.dataset.status = '';
   if (!focus || !elements.accountDialog.open) {
@@ -1871,8 +1730,6 @@ function setAccountPanel(panel, { focus = false } = {}) {
       }
     } else if (panel === 'reset') {
       elements.accountResetConfirmation.focus({ preventScroll: true });
-    } else {
-      focusWebDavPanel();
     }
   });
 }
@@ -1902,7 +1759,7 @@ function resetAccountLoginFields() {
 }
 
 function selectAccountPanel(panel, { focus = true } = {}) {
-  if (accountResetInProgress || (panel === 'webdav' && !teacherMode)) {
+  if (accountResetInProgress) {
     return;
   }
   teacherAuthOperationId += 1;
@@ -1926,8 +1783,7 @@ function resetAccountDialog() {
   setAccountPanel('login');
 }
 
-function openAccountDialog(panel = 'login') {
-  if (pageFreeze.active) return;
+function openAccountDialog() {
   if (!teacherAuthReady) {
     elements.environmentStatus.textContent = 'Die Anmeldung wird noch vorbereitet. Bitte versuche es gleich erneut.';
     return;
@@ -1935,14 +1791,14 @@ function openAccountDialog(panel = 'login') {
   teacherAuthOperationId += 1;
   resetAccountDialog();
   showModal(elements.accountDialog);
-  setAccountPanel(panel, { focus: true });
+  setAccountPanel('login', { focus: true });
 }
 
-function activateProtectedAccess({ focusGallery = true } = {}) {
+function activateProtectedAccess() {
   teacherMode = true;
   cleanupMedia({ nextView: 'start' });
   updateProtectedAccessUI();
-  if (focusGallery) window.setTimeout(() => elements.galleryEntry.focus({ preventScroll: true }), 0);
+  window.setTimeout(() => elements.galleryEntry.focus({ preventScroll: true }), 0);
 }
 
 function completeAuthentication(authOperation = teacherAuthOperationId) {
@@ -2088,7 +1944,6 @@ async function resetLocalAccess() {
   elements.accountStatus.textContent = 'Gespeicherte Aufnahmen und Zugang werden gelöscht …';
 
   try {
-    await webDav.forget();
     await resetMediaStore();
     gallerySelectedIds.clear();
     galleryItems = [];
@@ -2134,16 +1989,6 @@ function releaseGalleryCardObjectUrls() {
   galleryLoadedMedia.clear();
 }
 
-function getSelectedVideoIds() {
-  return galleryItems.filter(({ id, kind }) => kind === 'video' && gallerySelectedIds.has(id)).map(({ id }) => id);
-}
-
-function updateGalleryUploadButton() {
-  const { connecting, uploading } = webDav.getState();
-  elements.galleryUploadSelected.disabled = connecting || uploading || galleryZipDownloadInProgress
-    || !getSelectedVideoIds().length;
-}
-
 function updateGallerySelectionUI() {
   const availableIds = new Set(galleryItems.map((item) => item.id));
   gallerySelectedIds = new Set(
@@ -2166,7 +2011,6 @@ function updateGallerySelectionUI() {
   elements.galleryDownloadSelected.title = downloadLabel;
   elements.galleryDownloadSelected.disabled = selectedCount === 0 || galleryZipDownloadInProgress;
   elements.galleryDeleteSelected.disabled = selectedCount === 0 || galleryZipDownloadInProgress;
-  updateGalleryUploadButton();
 
   elements.galleryGrid.querySelectorAll('.gallery-card').forEach((card) => {
     const selected = gallerySelectedIds.has(card.dataset.mediaId);
@@ -2401,7 +2245,6 @@ function openGallery() {
     return;
   }
   gallerySelectedIds.clear();
-  elements.galleryUploadStatus.textContent = '';
   setView('gallery');
   void loadGallery();
   window.setTimeout(() => elements.galleryBack.focus({ preventScroll: true }), 0);
@@ -2818,37 +2661,6 @@ async function downloadGallerySelection() {
   }
 }
 
-async function uploadGallerySelection() {
-  const ids = getSelectedVideoIds();
-  if (!ids.length || !teacherMode || document.visibilityState !== 'visible' || elements.galleryUploadSelected.disabled) {
-    return;
-  }
-  const loadId = galleryLoadId;
-  const isCurrentGallery = () => teacherMode && document.body.dataset.view === 'gallery' && loadId === galleryLoadId;
-  const showStatus = (message, error = false) => {
-    if (!isCurrentGallery()) return;
-    elements.galleryUploadStatus.textContent = message;
-    elements.galleryUploadStatus.dataset.status = error ? 'error' : '';
-  };
-
-  showStatus('WebDAV wird vorbereitet …');
-  const result = await webDav.uploadSelected(ids, {
-    onProgress: ({ current, total }) => showStatus(`Video ${current} von ${total} wird zu WebDAV hochgeladen …`)
-  });
-  if (!isCurrentGallery() || !result) return;
-  if (result.needsCredentials) {
-    showStatus('Verbinde zuerst dein WebDAV-Ziel. Deine Auswahl bleibt markiert.');
-    openAccountDialog('webdav');
-    return;
-  }
-  if (result.cancelled || result.error) {
-    const detail = result.cancelled ? 'Upload abgebrochen.' : result.error;
-    showStatus(`${result.sent} von ${result.total} Videos hochgeladen. ${detail}`, Boolean(result.error));
-    return;
-  }
-  showStatus(result.sent === 1 ? '1 Video zu WebDAV hochgeladen.' : `${result.sent} Videos zu WebDAV hochgeladen.`);
-}
-
 function closeDeleteConfirmation({ restoreFocus = true } = {}) {
   const trigger = pendingDeleteTrigger;
   pendingDeleteIds = [];
@@ -2877,9 +2689,6 @@ function openDeleteConfirmation(ids, trigger) {
   elements.galleryDeleteMessage.textContent = count === 1
     ? 'Die ausgewählte Aufnahme wird dauerhaft aus der Galerie entfernt.'
     : 'Die ausgewählten Aufnahmen werden dauerhaft aus der Galerie entfernt.';
-  if (webDav.getState().target) {
-    elements.galleryDeleteMessage.textContent += ' Bereits hochgeladene Kopien bleiben auf dem WebDAV-Server.';
-  }
   elements.galleryDeleteConfirm.disabled = false;
   if (typeof elements.galleryDeleteDialog.showModal === 'function') {
     elements.galleryDeleteDialog.showModal();
@@ -2903,7 +2712,6 @@ async function confirmGalleryDeletion() {
   elements.galleryDeleteConfirm.disabled = true;
   elements.galleryDeleteMessage.textContent = 'Aufnahmen werden gelöscht …';
   try {
-    webDav.cancelUpload();
     const result = await deleteMedia(ids);
     const deleted = new Set([...result.deletedIds, ...result.missingIds]);
     if (galleryViewerItem && deleted.has(galleryViewerItem.metadata.id)) {
@@ -2933,13 +2741,8 @@ async function confirmGalleryDeletion() {
 }
 
 function exitTeacherMode({ restoreFocus = true } = {}) {
-  webDav.cancelConnection();
-  webDav.cancelUpload();
   teacherAuthOperationId += 1;
   teacherMode = false;
-  webDavQr = null;
-  clearWebDavQrJob();
-  renderWebDav(webDav.getState());
   galleryZipDownloadRequestId += 1;
   galleryZipDownloadInProgress = false;
   gallerySelectedIds.clear();
@@ -3171,7 +2974,6 @@ elements.comparisonAnnotationButton.addEventListener('click', () => {
 elements.settingsButton.addEventListener('click', () => openAccountDialog());
 elements.galleryEntry.addEventListener('click', openGallery);
 elements.galleryBack.addEventListener('click', () => {
-  webDav.cancelUpload();
   galleryZipDownloadRequestId += 1;
   galleryZipDownloadInProgress = false;
   galleryLoadId += 1;
@@ -3212,47 +3014,6 @@ elements.accountBiometricButton.addEventListener('click', authenticateWithDevice
 elements.accountEnrollmentButton.addEventListener('click', enrollAccountPlatformCredential);
 elements.accountLogout.addEventListener('click', () => exitTeacherMode());
 
-elements.accountWebDavForm.addEventListener('submit', (event) => {
-  event.preventDefault();
-  if (!teacherMode || !elements.accountDialog.open || elements.accountWebDavForm.hidden) {
-    return;
-  }
-  if (webDav.getState().ready) return;
-  const password = elements.webDavPassword.value;
-  elements.webDavPassword.value = '';
-  void webDav.connect({
-    url: elements.webDavUrl.value,
-    username: elements.webDavUsername.value,
-    password,
-    remember: elements.webDavRemember.checked
-  }).then((connected) => {
-    if (connected) {
-      elements.webDavUrl.value = '';
-      elements.webDavUsername.value = '';
-    }
-    if (elements.accountDialog.open && !elements.accountWebDavForm.hidden) {
-      focusWebDavPanel();
-    }
-  });
-});
-async function forgetWebDav(passwordOnly) {
-  if (!teacherMode || elements.accountWebDavForm.hidden) return;
-  try {
-    await webDav.forget({ passwordOnly });
-    elements.accountWebDavForm.reset();
-    if (elements.accountDialog.open && !elements.accountWebDavForm.hidden) {
-      const field = passwordOnly ? elements.webDavPassword : elements.webDavUrl;
-      field.focus({ preventScroll: true });
-    }
-  } catch {
-    elements.webDavStatus.textContent = 'Die WebDAV-Einstellung konnte nicht entfernt werden.';
-    elements.webDavStatus.dataset.status = 'error';
-    elements.webDavStatus.hidden = false;
-  }
-}
-elements.webDavForgetPassword.addEventListener('click', () => void forgetWebDav(true));
-elements.webDavForget.addEventListener('click', () => void forgetWebDav(false));
-elements.webDavFreeze.addEventListener('click', freezeWebDavPage);
 elements.accountResetConfirmation.addEventListener('input', () => {
   elements.accountResetSubmit.disabled = elements.accountResetConfirmation.value !== 'Zurücksetzen';
   elements.accountStatus.textContent = '';
@@ -3271,10 +3032,6 @@ elements.accountClose.addEventListener('click', () => {
 });
 elements.accountDialog.addEventListener('close', () => {
   teacherAuthOperationId += 1;
-  webDav.cancelConnection();
-  elements.accountWebDavForm.reset();
-  clearWebDavQrJob();
-  renderWebDav(webDav.getState());
   resetAccountLoginFields();
   elements.accountResetForm.reset();
   elements.accountResetConfirmation.disabled = false;
@@ -3330,9 +3087,6 @@ elements.galleryDeleteSelected.addEventListener('click', () => {
 });
 elements.galleryDownloadSelected.addEventListener('click', () => {
   void downloadGallerySelection();
-});
-elements.galleryUploadSelected.addEventListener('click', () => {
-  void uploadGallerySelection();
 });
 
 elements.galleryViewerClose.addEventListener('click', () => closeGalleryViewer());
@@ -3580,10 +3334,6 @@ elements.galleryViewerVideo.addEventListener('contextmenu', (event) => event.pre
 elements.galleryViewerPhoto.addEventListener('contextmenu', (event) => event.preventDefault());
 
 accountSyncChannel?.addEventListener('message', (event) => {
-  if (event.data?.type === 'webdav-settings') {
-    void webDav.refresh();
-    return;
-  }
   if (event.data?.type !== 'reset') {
     return;
   }
@@ -3595,14 +3345,12 @@ accountSyncChannel?.addEventListener('message', (event) => {
 
 window.addEventListener('pagehide', () => {
   teacherAuthOperationId += 1;
-  pageFreeze.suspend();
   closeModal(elements.accountDialog);
   cleanupMedia({ nextView: 'start' });
   if (teacherMode) {
     exitTeacherMode({ restoreFocus: false });
   }
 });
-window.addEventListener('pageshow', () => void pageFreeze.resume());
 window.addEventListener('beforeunload', () => {
   teacherAuthOperationId += 1;
   closeModal(elements.accountDialog);
@@ -3614,38 +3362,33 @@ window.addEventListener('beforeunload', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
     teacherAuthOperationId += 1;
-    pageFreeze.suspend();
     cleanupMedia({ nextView: 'start' });
     if (teacherMode) {
       exitTeacherMode({ restoreFocus: false });
     } else {
       closeModal(elements.accountDialog);
     }
-  } else {
-    void pageFreeze.resume();
   }
 });
 
 function initialize() {
-  pageFreeze.restore();
   cleanupMedia({ nextView: 'start' });
   teacherMode = false;
   teacherAuthReady = false;
   elements.settingsButton.disabled = true;
   updateProtectedAccessUI();
-  renderWebDav(webDav.getState());
-  void webDav.refresh();
-  preloadTeacherAuth().then(({ passwordAvailable, passwordConfigured }) => {
+  prepareMediaStore().catch(() => {
+    elements.environmentStatus.textContent = 'Der lokale Medienspeicher konnte nicht aktualisiert werden. Bitte öffne die App erneut.';
+  });
+  preloadTeacherAuth().then(() => {
     teacherAuthReady = true;
     elements.settingsButton.disabled = false;
-    pageFreeze.setPasswordAvailable(passwordAvailable && passwordConfigured);
     if (document.visibilityState === 'visible' && document.body.dataset.view === 'start') {
       openAccountDialog();
     }
   }).catch(() => {
     teacherAuthReady = true;
     elements.settingsButton.disabled = false;
-    pageFreeze.setPasswordAvailable(false);
   });
   const supportMessage = browserSupportMessage('photo');
   if (supportMessage) {

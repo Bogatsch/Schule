@@ -41,7 +41,7 @@ Da die App statisch auf GitHub Pages liegt, kann sie zur Laufzeit kein Verzeichn
 
 ## Datenschutz und lokale Speicherung
 
-Neue Aufnahmen liegen zunächst nur vorübergehend im Arbeitsspeicher. Erst ein ausdrückliches Tippen auf das Speichern-Symbol übernimmt die aktuelle Aufnahme in die lokale geschützte Galerie. Videos können dabei benannt werden; der Name bleibt zusammen mit der Aufnahme erhalten und wird später in der Galerie sowie als Download-Dateiname verwendet. Die App verwendet bevorzugt das Origin Private File System (OPFS). Safari-/iPadOS-Versionen ohne schreibbaren OPFS-Zugriff erhalten automatisch einen lokalen IndexedDB-Fallback. In der Galerie lassen sich ausgewählte Videos ausdrücklich zu WebDAV hochladen.
+Neue Aufnahmen liegen zunächst nur vorübergehend im Arbeitsspeicher. Erst ein ausdrückliches Tippen auf das Speichern-Symbol übernimmt die aktuelle Aufnahme in die lokale geschützte Galerie. Videos können dabei benannt werden; der Name bleibt zusammen mit der Aufnahme erhalten und wird später in der Galerie sowie als Download-Dateiname verwendet. Die App verwendet bevorzugt das Origin Private File System (OPFS). Safari-/iPadOS-Versionen ohne schreibbaren OPFS-Zugriff erhalten automatisch einen lokalen IndexedDB-Fallback.
 
 - Die App fordert ausschließlich die Kameraberechtigung an. Videos werden ohne Ton aufgenommen; eine Mikrofonberechtigung wird weder angefragt noch benötigt.
 - Fotos werden kurzzeitig in einem Canvas verarbeitet. Videos entstehen aus den vorübergehenden Fragmenten des `MediaRecorder`.
@@ -50,7 +50,6 @@ Neue Aufnahmen liegen zunächst nur vorübergehend im Arbeitsspeicher. Erst ein 
 - OPFS und IndexedDB sind beständig, aber kein Ersatz für ein Backup. Das Löschen der Websitedaten, eine Speicherbereinigung durch das Betriebssystem oder das Entfernen der Web-App kann die Galerie löschen. Die App bittet den Browser nach Möglichkeit um dauerhafte Speicherung und zeigt an, wenn der Browser sie nicht zugesichert hat.
 - Die Löschfunktion entfernt ausgewählte Medien nach einer Sicherheitsabfrage aus dem lokalen App-Speicher. Dieser Vorgang kann nicht rückgängig gemacht werden.
 - Dateien werden nur über die Downloadfunktionen in der geschützten Galerie an den Browser übergeben. Beim Einzeldownload versucht die App WebM-Videos vollständig auf dem Gerät in H.264-MP4-Dateien umzuwandeln; der bewährte hardwarebeschleunigte Safari-/iPad-Pfad hat dabei Vorrang. Chrome und Firefox erhalten bei Bedarf einen zweiten H.264-Versuch ohne erzwungenen Hardware-Encoder. Ist dort kein H.264-Encoder verfügbar, werden die vorhandenen VP8-/VP9-Videodaten ohne Qualitätsverlust in einen MP4-Container umgepackt. Das gespeicherte WebM-Original bleibt immer unverändert. Mehrere ausgewählte Medien bündelt die App lokal in einem ZIP mit den unveränderten Originaldateien. In der Aufnahmeansicht gibt es keinen Download.
-- Die Upload-Taste der Galerie überträgt markierte Videos direkt an den eingerichteten WebDAV-Server. Fotos bleiben lokal. WebDAV-Uploads laufen in der geöffneten Galerie und gelangen nie in Cache Storage.
 - Die verzögerte Wiedergabe puffert Einzelbilder ausschließlich im Arbeitsspeicher. Sie werden weder gespeichert noch heruntergeladen und beim Verlassen der Ansicht sowie beim Wechsel in den Hintergrund verworfen.
 - Beim Bereinigen stoppt die App die Kamera, leert Recorder-Fragmente und den Bildpuffer der verzögerten Wiedergabe, widerruft Object URLs und entfernt eigene Referenzen. Die endgültige Freigabe des Arbeitsspeichers übernimmt der Browser.
 - Leitbilder werden erst beim Ansehen in den Offline-Cache gelegt, nicht mehr vorab vollständig geladen. Der Erstaufruf bleibt dadurch unabhängig von der Größe der Sammlung; offline stehen die zuvor angesehenen Leitbilder bereit. Nicht mehr im Index gelistete Videos entfernt der Service Worker beim nächsten Start aus dem Cache.
@@ -59,44 +58,17 @@ Beim Hosting finden normale technische Webseitenaufrufe zu GitHub Pages statt, e
 
 Screenshots und Bildschirmaufnahmen durch iPadOS, andere Betriebssystemfunktionen oder Personen mit Zugriff auf das Gerät kann eine Web-App nicht verhindern.
 
-## WebDAV-Upload aus der Galerie
-
-1. Einen Zielordner auf dem WebDAV-Server anlegen und dem WebDAV-Konto Schreibrechte dafür geben.
-2. Über das Zahnrad in der Sportkamera anmelden und **WebDAV** öffnen.
-3. Die vollständige HTTPS-Adresse des Zielordners, den WebDAV-Benutzernamen und das Passwort oder App-Passwort eingeben. Optional **Passwort auf diesem Gerät merken** aktivieren und **Verbinden** wählen.
-4. In der Galerie die gewünschten Videos markieren und auf den Pfeil nach oben neben dem Download-Symbol tippen. Bei einer gemischten Auswahl überträgt die App die Videos.
-
-Der Upload verwendet die lokale Originaldatei als WebM oder MP4. Der Dateiname enthält den vergebenen Namen und eine eindeutige Aufnahme-ID. Eine erneute Übertragung derselben Aufnahme verwendet denselben Dateinamen. Die Galerie zeigt den Uploadstatus und meldet, wie viele Videos der Server angenommen hat. Das Verlassen der Galerie oder der Wechsel in den Hintergrund bricht einen laufenden Upload ab.
-
-Ordneradresse und Benutzername bleiben im jeweiligen Browserprofil gespeichert. Die Option **Passwort auf diesem Gerät merken** speichert die WebDAV-Zugangsdaten verschlüsselt in IndexedDB. Die App kann den zum Entschlüsseln benötigten Schlüssel in diesem Profil verwenden. Auf einem gemeinsam genutzten Gerät lässt sich die Option deaktiviert lassen. Dann gilt das Passwort für die aktuelle App-Sitzung. Mit **Passwort entfernen** lassen sich gespeicherte Zugangsdaten löschen. **Ziel entfernen** löscht auch die Ordneradresse und den Benutzernamen. Lokales Löschen und Zurücksetzen lassen bereits übertragene Kopien auf dem Server bestehen.
-
-Die Ordneradresse aus der älteren Version wird übernommen. Das Passwort kann einmalig mit der neuen Speicheroption hinterlegt werden. Gespeicherte Aufnahmen werden nur nach Auswahl und Tippen auf die Upload-Taste übertragen.
-
-### QR-Code zur Videoabgabe
-
-Sobald WebDAV verbunden ist, zeigt der WebDAV-Reiter einen QR-Code und darunter einen vierstelligen Zahlencode. Die App verwendet den bereits verbundenen Zugang. Im Schüler-Client den QR-Code scannen, den Zahlencode eingeben und **Verbinden** wählen. Nach der Prüfung lädt der Client jedes abgegebene Video direkt in den WebDAV-Ordner.
-
-Mit **Seite einfrieren** zeigt die Hauptapp den QR-Code und Zahlencode groß und sperrt die übrige Oberfläche. Das Lehrkraft-Passwort öffnet wieder den WebDAV-Reiter. Beim Neuladen bleibt der Tab gesperrt, bis das Passwort eingegeben wurde. Der QR-Code und Zahlencode werden beim Entsperren wiederhergestellt oder neu erzeugt und liegen nur im Arbeitsspeicher. Auf unterstützten Geräten bittet die App das System, den Bildschirm während der Sperre eingeschaltet zu lassen. [Screen Wake Lock API](https://www.w3.org/TR/screen-wake-lock/)
-
-Der QR-Code enthält den mit der PIN verschlüsselten WebDAV-Zugang. Der Client erhält die Rechte des verbundenen Kontos. Vierstellige PINs lassen sich bei einem kopierten QR-Code durch Ausprobieren ermitteln. Verbinde daher möglichst ein WebDAV-Konto mit auf den Abgabeordner begrenzten Rechten. Kopierte QR-Codes bleiben verwendbar, solange der Server die Zugangsdaten akzeptiert. [Anleitung zum Schüler-Client](../tmp_recorder_client/README.md)
-
-### Voraussetzungen am Server
-
-Die App verwendet HTTP Basic Auth über HTTPS, `PROPFIND` mit `Depth: 0` zum Prüfen des Zielordners und `PUT` zum Schreiben. Verwende die endgültige Ordneradresse ohne Weiterleitung und ein Zertifikat, dem die Geräte vertrauen. Der Server oder dessen Reverse Proxy muss ausreichend große Uploads zulassen. Bei drei Minuten und 8 Mbit/s kann ein Video rund 180 MB groß sein. [WebDAV-Standard](https://www.rfc-editor.org/rfc/rfc4918.html#section-9.7)
-
-Für Hauptapp und Schüler-Client auf GitHub Pages muss der WebDAV-Server `https://bogatsch.github.io` per CORS erlauben. Die `OPTIONS`-Anfrage zur Vorabprüfung muss ohne Authentifizierung beantwortet werden und `PROPFIND`, `PUT` sowie die Header `Authorization`, `Content-Type` und `Depth` zulassen. Auch die eigentlichen Antworten müssen `Access-Control-Allow-Origin` für die App enthalten. [Fetch-Standard zu CORS](https://fetch.spec.whatwg.org/#http-cors-protocol)
-
 ## Anmeldung mit eigenem Passwort
 
-Beim Öffnen der Lehrerversion erscheint der Dialog **Anmeldung und Einstellungen**. Ist auf diesem Browserprofil noch kein eigenes Passwort vorhanden, wähle **Passwort festlegen** und gib ein Passwort mit mindestens sechs Zeichen zweimal ein. Alternativ steht **Zurücksetzen** zur Verfügung. Beim nächsten Öffnen verlangt **Anmelden** das eingerichtete Passwort.
+Beim Öffnen der App erscheint der Dialog **Anmeldung und Einstellungen**. Ist auf diesem Browserprofil noch kein eigenes Passwort vorhanden, wähle **Passwort festlegen** und gib ein Passwort mit mindestens sechs Zeichen zweimal ein. Alternativ steht **Zurücksetzen** zur Verfügung. Beim nächsten Öffnen verlangt **Anmelden** das eingerichtete Passwort.
 
-Nach der Anmeldung stehen die Galerie und der Reiter **WebDAV** zur Verfügung. Beim Wechsel in den Hintergrund oder beim Schließen wird der Zugang wieder gesperrt. Das Zahnrad öffnet den Dialog jederzeit erneut. Beim Update bleiben lokal gespeicherte Aufnahmen und vorhandene eigene Passwörter erhalten.
+Nach der Anmeldung steht die Galerie zur Verfügung. Beim Wechsel in den Hintergrund oder beim Schließen wird der Zugang wieder gesperrt. Das Zahnrad öffnet den Dialog jederzeit erneut. Beim Update bleiben lokal gespeicherte Aufnahmen und vorhandene eigene Passwörter erhalten.
 
 Auf unterstützten Geräten lässt sich die Gerätebestätigung nach der Passwortanmeldung über das Zahnrad unter **Anmelden** einrichten. iPadOS entscheidet zwischen Touch ID, Face ID und Gerätecode. Die Einrichtung gilt für das jeweilige Browserprofil beziehungsweise die installierte Web-App.
 
 Das Browserprofil speichert einen zufälligen Salt und den mit PBKDF2-SHA-256 über 600.000 Runden abgeleiteten Prüfwert. Die Anmeldung vergleicht den aus der Eingabe abgeleiteten Prüfwert. Die Anmeldung schützt den Zugang über die Oberfläche der statischen App. OPFS und IndexedDB richten sich nach der Web-Origin, die sich Websites unter derselben Domain teilen.
 
-Unter **Zurücksetzen** muss zur Bestätigung exakt `Zurücksetzen` eingegeben werden. Danach löscht die App unwiderruflich das lokale Passwort, die Referenz auf die Gerätebestätigung, die WebDAV-Konfiguration und sämtliche lokal gespeicherten Fotos und Videos. Beim nächsten Öffnen des Dialogs lässt sich ein neues Passwort festlegen. Bereits zu WebDAV hochgeladene Dateien bleiben erhalten.
+Unter **Zurücksetzen** muss zur Bestätigung exakt `Zurücksetzen` eingegeben werden. Danach löscht die App unwiderruflich das lokale Passwort, die Referenz auf die Gerätebestätigung und sämtliche lokal gespeicherten Fotos und Videos. Beim nächsten Öffnen des Dialogs lässt sich ein neues Passwort festlegen.
 
 ## Lokal testen
 
@@ -118,7 +90,7 @@ Automatisierte Prüfungen benötigen nur eine aktuelle Node.js-Version und keine
 npm test
 ```
 
-Die Tests prüfen JavaScript-Syntax, Formatauswahl, Zeitbegrenzung und -formatierung, die lokale H.264-MP4-Konvertierung, die ZIP-Erstellung für Mehrfachdownloads, relative Pfade, PWA-Metadaten, die feste Cache-Positivliste, zentrale Bereinigungsereignisse, OPFS- und IndexedDB-Speicherung, den Leitbild-Index samt Tonspurprüfung, die Reglerarithmetik und den Countdown der verzögerten Wiedergabe, die Einrichtung und Prüfung des eigenen Passworts, den Komplett-Reset sowie die WebDAV-Auswahl und die optionale Wiederverwendung der Zugangsdaten.
+Die Tests prüfen JavaScript-Syntax, Formatauswahl, Zeitbegrenzung und -formatierung, die lokale H.264-MP4-Konvertierung, die ZIP-Erstellung für Mehrfachdownloads, relative Pfade, PWA-Metadaten, die feste Cache-Positivliste, zentrale Bereinigungsereignisse, OPFS- und IndexedDB-Speicherung, den Leitbild-Index samt Tonspurprüfung, die Reglerarithmetik und den Countdown der verzögerten Wiedergabe, die Einrichtung und Prüfung des eigenen Passworts und den Komplett-Reset.
 
 ## GitHub Pages aktivieren
 

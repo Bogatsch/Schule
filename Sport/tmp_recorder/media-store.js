@@ -8,12 +8,11 @@ const MAX_METADATA_BYTES = 64 * 1024;
 const MAX_PENDING_BYTES = 4 * 1024;
 const ORPHAN_GRACE_MS = 24 * 60 * 60 * 1000;
 const IDB_DATABASE = 'sportkamera-media-idb-v1';
-const IDB_DATABASE_VERSION = 2;
+const IDB_DATABASE_VERSION = 3;
 const IDB_METADATA_STORE = 'metadata';
 const IDB_BLOB_STORE = 'media';
 const IDB_SETTINGS_STORE = 'settings';
 const IDB_BACKEND_KEY = 'storage-backend';
-const IDB_WEBDAV_KEY = 'webdav-settings';
 
 const MIME_EXTENSIONS = Object.freeze({
   'image/jpeg': 'jpg',
@@ -103,6 +102,9 @@ function openMediaDatabase() {
       }
       if (!database.objectStoreNames.contains(IDB_SETTINGS_STORE)) {
         database.createObjectStore(IDB_SETTINGS_STORE);
+      } else {
+        // Beim Upgrade nur den früheren Serverzugang entfernen. Die Galerie bleibt erhalten.
+        request.transaction.objectStore(IDB_SETTINGS_STORE).delete('webdav-settings');
       }
     };
     request.onerror = () => reject(request.error || new Error('IndexedDB konnte nicht geöffnet werden.'));
@@ -120,6 +122,10 @@ function openMediaDatabase() {
     throw error;
   });
   return mediaDatabasePromise;
+}
+
+export async function prepareMediaStore() {
+  if (hasIndexedDbBackend()) await openMediaDatabase();
 }
 
 function transactionCompletion(transaction) {
@@ -142,47 +148,6 @@ function requestResult(request) {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new Error('IndexedDB-Anfrage fehlgeschlagen.'));
   });
-}
-
-export async function readWebDavSettings() {
-  if (!hasIndexedDbBackend()) {
-    return null;
-  }
-  const database = await openMediaDatabase();
-  const transaction = database.transaction(IDB_SETTINGS_STORE, 'readonly');
-  const [settings] = await Promise.all([
-    requestResult(transaction.objectStore(IDB_SETTINGS_STORE).get(IDB_WEBDAV_KEY)),
-    transactionCompletion(transaction)
-  ]);
-  return settings ?? null;
-}
-
-export async function writeWebDavSettings(settings, { expectedId } = {}) {
-  if (!settings && !hasIndexedDbBackend()) {
-    return;
-  }
-  const database = await openMediaDatabase();
-  const transaction = database.transaction(IDB_SETTINGS_STORE, 'readwrite');
-  const store = transaction.objectStore(IDB_SETTINGS_STORE);
-  const completion = transactionCompletion(transaction);
-  if (expectedId !== undefined) {
-    const existing = store.get(IDB_WEBDAV_KEY);
-    existing.onsuccess = () => {
-      if ((existing.result?.id ?? null) !== expectedId) {
-        transaction.abort();
-        return;
-      }
-      try {
-        store.put(settings, IDB_WEBDAV_KEY);
-      } catch {
-        transaction.abort();
-      }
-    };
-    await completion;
-    return;
-  }
-  const request = settings ? store.put(settings, IDB_WEBDAV_KEY) : store.delete(IDB_WEBDAV_KEY);
-  await Promise.all([requestResult(request), completion]);
 }
 
 async function resolveStorageBackend() {
