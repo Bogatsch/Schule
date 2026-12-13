@@ -3031,6 +3031,8 @@ elements.accountClose.addEventListener('click', () => {
   elements.settingsButton.focus({ preventScroll: true });
 });
 elements.accountDialog.addEventListener('close', () => {
+  // Das asynchrone close-Ereignis kann erst nach erneutem Öffnen eintreffen.
+  if (elements.accountDialog.open) return;
   teacherAuthOperationId += 1;
   resetAccountLoginFields();
   elements.accountResetForm.reset();
@@ -3396,14 +3398,7 @@ function initialize() {
     elements.environmentStatus.classList.add('warning');
   }
 
-  if ('serviceWorker' in navigator && window.isSecureContext) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {
-        elements.environmentStatus.textContent = 'Die App ist nutzbar, konnte aber den Offline-Modus nicht aktivieren.';
-      });
-    }, { once: true });
-  }
-
+  document.querySelector('#startup-status')?.remove();
   document.body.dataset.ready = 'true';
 }
 

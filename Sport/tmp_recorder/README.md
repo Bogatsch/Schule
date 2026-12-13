@@ -25,9 +25,9 @@ Leitbilder werden nicht von Hand eingetragen. Maßgeblich ist allein der Ordner 
 
 Den Rest erledigt `tools/build-leitbilder.mjs`. Der GitHub-Workflow *Leitbild-Index* startet bei jeder Änderung unter `Videos/`, erzeugt den Index neu und committet ihn. Lokal geht dasselbe mit `npm run leitbilder`; `npm test` schlägt fehl, solange der Index nicht zum Ordner passt.
 
-Erzeugt werden dabei `pages/leitbilder/guide-tree.js` und die Videoliste in `sw.js`. Beide Dateien sind Maschinenerzeugnisse und sollten nicht von Hand geändert werden. Aus ihnen speisen sich sowohl die Leitbilder-Seite als auch die Auswahl hinter **Leitbild daneben**.
+Erzeugt werden dabei `pages/leitbilder/guide-tree.js` und die Videoliste in `service-worker.js`. Beide Dateien sind Maschinenerzeugnisse und sollten nicht von Hand geändert werden. Aus ihnen speisen sich sowohl die Leitbilder-Seite als auch die Auswahl hinter **Leitbild daneben**.
 
-Zusätzlich setzt der Generator die Versionskennung hinter `guide-tree.js` neu — sie ist eine Prüfsumme des Index — und hebt `CACHE_VERSION` in `sw.js` an. Beides ist nötig, weil ein installierter Service Worker die App-Dateien zuerst aus seinem Cache beantwortet: Ohne neue Kennung zeigt ein Gerät nach einem Videotausch weiter den alten Index und damit einen toten Videolink. Die statische Abnahme prüft, dass jede versionierte Adresse aus den Seiten auch in der App-Shell des Service Workers steht.
+Zusätzlich setzt der Generator die Versionskennung hinter `guide-tree.js` neu — sie ist eine Prüfsumme des Index — und hebt `CACHE_VERSION` in `service-worker.js` an. Beides ist nötig, weil ein installierter Service Worker die App-Dateien zuerst aus seinem Cache beantwortet: Ohne neue Kennung zeigt ein Gerät nach einem Videotausch weiter den alten Index und damit einen toten Videolink. Die statische Abnahme prüft, dass jede versionierte Adresse aus den Seiten auch in der App-Shell des Service Workers steht.
 
 Regeln für die Anzeige:
 
@@ -71,6 +71,8 @@ Das Browserprofil speichert einen zufälligen Salt und den mit PBKDF2-SHA-256 ü
 Unter **Zurücksetzen** muss zur Bestätigung exakt `Zurücksetzen` eingegeben werden. Danach löscht die App unwiderruflich das lokale Passwort, die Referenz auf die Gerätebestätigung und sämtliche lokal gespeicherten Fotos und Videos. Beim nächsten Öffnen des Dialogs lässt sich ein neues Passwort festlegen.
 
 ## Lokal testen
+
+Die Kamera und die Leitbilder starten den Offline-Dienst unabhängig von ihrer Anwendungslogik. Liefert der Webserver eine leere App-Datei, fordert der Dienst sie nochmals ab dem ersten Byte an. Nur vollständige Antworten gelangen in den Cache. Falls die Oberfläche beim ersten Laden nicht gestartet ist, lädt die Seite nach erfolgreicher Installation automatisch neu. Die lokale Galerie bleibt dabei erhalten.
 
 Der lokale Server sollte Byte-Ranges beherrschen (HTTP 206). `python3 -m http.server` tut das nicht: Videos spielen zwar, lassen sich aber nicht durchsuchen — Zeitstrahl und Sprungtasten bleiben bei Leitbildern ohne Wirkung. Eigene Aufnahmen sind davon nicht betroffen, sie laufen über Blob-Adressen.
 
@@ -159,6 +161,7 @@ Die automatische Prüfung des Aufnahmeformats verwendet einen simulierten `Media
 - `index.html` – semantische, barrierearme deutschsprachige Oberfläche
 - `styles.css` – responsive Touch-Gestaltung für Hoch- und Querformat samt Safe Areas
 - `app.js` – Kamera, Aufnahme, verzögerte Wiedergabe, Galerie, Mehrfachdownload und zentrale temporäre Medienbereinigung
+- `startup.js` – Registrierung des Offline-Dienstes und Wiederholung eines fehlgeschlagenen Starts
 - `zip-utils.js` – lokale, offlinefähige Bündelung ausgewählter Galerieaufnahmen als ZIP
 - `video-converter.js` – lokale WebM-zu-H.264-MP4-Konvertierung für Galeriedownloads
 - `annotation.js` – lokale Annotation eines aktuellen Videoframes
@@ -168,7 +171,7 @@ Die automatische Prüfung des Aufnahmeformats verwendet einen simulierten `Media
 - `pages/leitbilder/` – Auswahl und Wiedergabe der Leitbild-Videos; `guide-tree.js` darin wird erzeugt
 - `Videos/` – Ordnerstruktur der lokalen Leitbild-Videos; sie bestimmt die Navigation
 - `manifest.webmanifest` und `icons/` – Installation als PWA und Apple-Touch-Icon
-- `sw.js` – versionierter Offline-Cache ausschließlich für statische App-Dateien
+- `service-worker.js` – versionierter Offline-Cache ausschließlich für statische App-Dateien
 - `vendor/mediabunny/` und `THIRD_PARTY_NOTICES.md` – lokal gebündelter Videokonverter samt Lizenz- und Prüfsummenhinweis
 - `tests/` – automatisierte Funktions-, Datenschutz- und PWA-Prüfungen
 - `tools/build-leitbilder.mjs` – erzeugt den Leitbild-Index aus dem Ordner `Videos/`

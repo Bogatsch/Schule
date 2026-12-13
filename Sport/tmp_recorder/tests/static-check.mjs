@@ -10,6 +10,7 @@ const requiredFiles = [
   'index.html',
   'styles.css',
   'app.js',
+  'startup.js',
   'video-converter.js',
   'annotation.js',
   'media-store.js',
@@ -18,7 +19,7 @@ const requiredFiles = [
   'zip-utils.js',
   'manifest.webmanifest',
   'package.json',
-  'sw.js',
+  'service-worker.js',
   'README.md',
   'THIRD_PARTY_NOTICES.md',
   'vendor/mediabunny/mediabunny-1.55.2.min.js',
@@ -69,7 +70,7 @@ const [html, app, videoConverter, zipUtils, annotationApp, mediaStore, teacherAu
   read('annotation.js'),
   read('media-store.js'),
   read('teacher-auth.js'),
-  read('sw.js'),
+  read('service-worker.js'),
   read('styles.css'),
   read('manifest.webmanifest'),
   read('pages/leitbilder/index.html'),
@@ -203,7 +204,7 @@ assert.match(html, /data-annotation-tool="eraser"/, 'Radiergummi fehlt');
 assert.match(html, /data-annotation-color="#ef4f3f"/, 'Farbauswahl für Annotationen fehlt');
 assert.match(guidesHtml, /styles\.css\?v=41/, 'Leitbilder-Seite lädt ein veraltetes Stylesheet');
 assert.match(html, /styles\.css\?v=48/, 'Versionskennung gegen veraltetes App-CSS fehlt');
-assert.match(html, /app\.js\?v=56/, 'Versionskennung gegen veraltete App-Logik fehlt');
+assert.match(html, /app\.js\?v=57/, 'Versionskennung gegen veraltete App-Logik fehlt');
 assert.doesNotMatch(html, /speed-chevron|⌃/, 'Geschwindigkeitsknopf enthält noch ein Pfeilsymbol');
 assert.doesNotMatch(html, /<button id="(?:play|comparison-play)-button"[^>]*>[\s\S]*?<span>(?:Start|Pause)<\/span>/, 'Player zeigt noch Start-/Pause-Text');
 assert.match(app, /toggleComparisonPlayback/, 'unabhängige Wiedergabesteuerung des Leitbilds fehlt');
@@ -452,7 +453,7 @@ for (const [quelle, name] of [[html, 'index.html'], [guidesHtml, 'Leitbilder-Sei
     );
   }
 }
-assert.match(worker, /\.\/app\.js\?v=56/, 'aktuelle App-Logik fehlt in der statischen App-Shell');
+assert.match(worker, /\.\/app\.js\?v=57/, 'aktuelle App-Logik fehlt in der statischen App-Shell');
 assert.match(worker, /\.\/styles\.css\?v=48/, 'aktuelles Stylesheet fehlt in der statischen App-Shell');
 assert.match(worker, /\.\/media-utils\.js\?v=39/, 'versionierte Hilfsfunktionen fehlen in der statischen App-Shell');
 assert.match(worker, /\.\/video-converter\.js\?v=35/, 'Videokonverter fehlt in der statischen App-Shell');
@@ -467,11 +468,10 @@ assert.match(
 );
 assert.match(worker, /status:\s*206/, 'Byte-Range-Antwort für Offline-Leitbilder fehlt');
 assert.match(worker, /Content-Range/, 'Content-Range für Offline-Leitbilder fehlt');
-assert.equal(
-  (worker.match(/\.put\s*\(/gu) || []).length,
-  1,
-  'Der Service Worker darf ausschließlich Leitbilder dynamisch cachen'
-);
+assert.match(worker, /async function installShell\(\)[\s\S]*?\[\.\.\.ALLOWED_URLS\]\.map[\s\S]*?cache\.put\(url, response\)/,
+  'Die Installation darf nur App-Dateien aus der Positivliste speichern');
+assert.equal((worker.match(/\.put\s*\(/gu) || []).length, 2,
+  'Nur die App-Installation und Leitbilder dürfen in den Cache schreiben');
 assert.match(
   worker,
   /async function cacheGuideVideo\(url\) \{[\s\S]*?GUIDE_VIDEO_URLS\.has\(url\)[\s\S]*?cache\.put\(url, response\)/,

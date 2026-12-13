@@ -17,11 +17,11 @@ assert.ok(pritschenGuide, 'Im erzeugten Leitbild-Index steht kein Video.');
 const pritschenVideoPath = path.join(appRoot, decodeURIComponent(pritschenGuide.src.split('?')[0]));
 const pritschenVideoSize = (await stat(pritschenVideoPath)).size;
 const guideCacheName = 'sportkamera-guides-store';
-// Der Name des Shell-Caches trägt die Version aus sw.js. Er wird hier ausgelesen
+// Der Name des Shell-Caches trägt die Version aus service-worker.js. Er wird hier ausgelesen
 // statt fest notiert, damit die Prüfung eine Versionsanhebung überlebt.
-const workerSource = await readFile(path.join(appRoot, 'sw.js'), 'utf8');
+const workerSource = await readFile(path.join(appRoot, 'service-worker.js'), 'utf8');
 const shellCacheName = `sportkamera-shell-${/CACHE_VERSION = '(v\d+)'/u.exec(workerSource)?.[1] ?? ''}`;
-assert.match(shellCacheName, /^sportkamera-shell-v\d+$/u, 'Cache-Version aus sw.js nicht lesbar');
+assert.match(shellCacheName, /^sportkamera-shell-v\d+$/u, 'Cache-Version aus service-worker.js nicht lesbar');
 const tempRoot = await mkdtemp(path.join(tmpdir(), 'sportkamera-browser-'));
 const profileDirectory = path.join(tempRoot, 'profile');
 await mkdir(profileDirectory);
@@ -82,6 +82,9 @@ const mimeTypes = {
   '.webm': 'video/webm'
 };
 
+// Simuliere die leeren HTTP-200-Antworten des Hosters beim ersten Start.
+const emptyModules = new Set(['/app.js', '/media-store.js', '/pages/leitbilder/guide-tree.js']);
+const recoveredModules = new Set();
 const webServer = createServer(async (request, response) => {
   try {
     const requestUrl = new URL(request.url, 'http://127.0.0.1');
@@ -91,6 +94,14 @@ const webServer = createServer(async (request, response) => {
       return;
     }
     const pathname = requestUrl.pathname === '/' ? '/index.html' : requestUrl.pathname;
+    if (emptyModules.has(pathname)) {
+      if (!request.headers.range) {
+        response.writeHead(200, { 'Content-Type': 'application/javascript', 'Content-Length': 0 });
+        response.end();
+        return;
+      }
+      recoveredModules.add(pathname);
+    }
     const normalized = path.posix.normalize(decodeURIComponent(pathname)).replace(/^\.\.\//, '');
     const filePath = path.resolve(appRoot, `.${normalized}`);
     assert.ok(filePath.startsWith(appRoot + path.sep));
@@ -447,6 +458,10 @@ try {
   await navigate();
   await waitFor(`document.querySelector('#account-dialog').open
     && !document.querySelector('#account-setup-step').hidden`);
+  assert.deepEqual(recoveredModules, emptyModules);
+  emptyModules.clear();
+  assert.equal(await evaluate(`document.querySelector('#startup-status') === null`), true);
+  results.push('Automatische Wiederherstellung nach leeren Skriptantworten');
   assert.deepEqual(await evaluate(`new Promise((resolve, reject) => {
     const request = indexedDB.open('sportkamera-media-idb-v1');
     request.onerror = () => reject(request.error);
@@ -464,6 +479,17 @@ try {
   results.push('Upgrade entfernt den alten Serverzugang und erhält die lokalen Medien');
   await click('#account-close');
   assert.ok(await evaluate(`document.querySelector('.app-shell').getClientRects().length > 0`));
+  const point = await evaluate(`(() => {
+    const { x, y, width, height } = document.querySelector('#settings-button').getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2 };
+  })()`);
+  await client.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await waitFor(`document.querySelector('#account-dialog').open`);
+  await client.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await click('#account-close');
+  results.push('Zahnrad lässt sich per Touch öffnen');
 
   const initial = await evaluate(`({
     title: document.title,

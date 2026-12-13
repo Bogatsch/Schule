@@ -255,11 +255,6 @@ window.addEventListener('pagehide', () => {
   annotation.close({ restoreFocus: false });
 });
 
-if ('serviceWorker' in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register(new URL('../../sw.js', import.meta.url)).catch(() => {
-    // Die Leitbild-Wiedergabe funktioniert online auch ohne Offline-Cache.
-  });
-}
-
 render();
+document.querySelector('#startup-status')?.remove();
 document.body.dataset.ready = 'true';

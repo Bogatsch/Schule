@@ -5,11 +5,11 @@
  * Index hier einmal vor dem Ausliefern. Erzeugt werden:
  *
  * - `pages/leitbilder/guide-tree.js` – ES-Modul mit dem Ordnerbaum
- * - die Liste `GUIDE_VIDEOS` in `sw.js` – Positivliste des Offline-Caches
- * - die Versionskennung hinter `guide-tree.js` in `sw.js`, `app.js` und
+ * - die Liste `GUIDE_VIDEOS` in `service-worker.js` – Positivliste des Offline-Caches
+ * - die Versionskennung hinter `guide-tree.js` in `service-worker.js`, `app.js` und
  *   `pages/leitbilder/app.js` – ohne sie liefert ein installierter Service
  *   Worker nach einem Videotausch weiter den alten Index aus
- * - `CACHE_VERSION` in `sw.js` – damit der Offline-Cache die geänderten Dateien
+ * - `CACHE_VERSION` in `service-worker.js` – damit der Offline-Cache die geänderten Dateien
  *   erneut holt statt sie aus dem alten Bestand zu beantworten
  *
  * Ordner werden zu Navigationsebenen, Dateinamen ohne Endung zu Titeln. Ein
@@ -27,7 +27,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const videoRoot = path.join(appRoot, 'Videos');
 export const treeFile = path.join(appRoot, 'pages/leitbilder/guide-tree.js');
-export const workerFile = path.join(appRoot, 'sw.js');
+export const workerFile = path.join(appRoot, 'service-worker.js');
 // Alle Dateien, die den Index über eine versionierte Adresse laden.
 export const treeReferenceFiles = Object.freeze([
   workerFile,
@@ -249,7 +249,7 @@ export async function buildLeitbilderIndex() {
 
   const workerSource = await readFile(workerFile, 'utf8');
   if (!WORKER_PATTERN.test(workerSource)) {
-    throw new Error('In sw.js wurde keine GUIDE_VIDEOS-Liste gefunden.');
+    throw new Error('In service-worker.js wurde keine GUIDE_VIDEOS-Liste gefunden.');
   }
   const currentModule = await readFile(treeFile, 'utf8').catch(() => '');
 

@@ -8,10 +8,10 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const workerSource = await readFile(path.join(root, 'sw.js'), 'utf8');
+const workerSource = await readFile(path.join(root, 'service-worker.js'), 'utf8');
 const listeners = new Map();
 const workerScope = {
-  location: new URL('https://example.test/Sport/tmp_recorder/sw.js'),
+  location: new URL('https://example.test/Sport/tmp_recorder/service-worker.js'),
   addEventListener(type, listener) {
     listeners.set(type, listener);
   },
@@ -31,7 +31,43 @@ const context = vm.createContext({
   self: workerScope
 });
 
-vm.runInContext(`${workerSource}\nself.testApi = { createVideoResponse, GUIDE_VIDEOS };`, context);
+vm.runInContext(`${workerSource}\nself.testApi = { createVideoResponse, GUIDE_VIDEOS, loadShellFile };`, context);
+
+test('beim normalen Start reicht ein Abruf pro App-Datei', async (t) => {
+  const fetch = t.mock.method(context, 'fetch', async () => new Response('export const ok = true;'));
+  const response = await workerScope.testApi.loadShellFile('https://example.test/app.js');
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(await response.text(), 'export const ok = true;');
+});
+
+test('eine leere oder abgeschnittene Ersatzantwort darf nicht in den Offline-Cache', async (t) => {
+  const url = 'https://example.test/app.js';
+  t.mock.method(context, 'fetch', async () => new Response(''));
+  await assert.rejects(workerScope.testApi.loadShellFile(url), /Unvollständige App-Datei/);
+  context.fetch.mock.mockImplementation(async (_, { headers }) => {
+    if (!headers) return new Response('');
+    assert.equal(headers.Range, 'bytes=0-');
+    return new Response('abc', { status: 206, headers: { 'Content-Range': 'bytes 0-2/10' } });
+  });
+  await assert.rejects(workerScope.testApi.loadShellFile(url), /Unvollständige App-Datei/);
+});
+
+test('eine fehlende Zusatzdatei blockiert die Kamera nicht, ein defektes Hauptmodul verhindert das Update', async (t) => {
+  const saved = new Set();
+  t.mock.method(context.caches, 'open', async () => ({ put: async (url) => saved.add(url) }));
+  const activate = t.mock.method(workerScope, 'skipWaiting');
+  let unavailable = '/pages/leitbilder/styles.css';
+  t.mock.method(context, 'fetch', async (url) => new Response(url.includes(unavailable) ? '' : 'ok'));
+  const install = () => listeners.get('install')({ waitUntil: (promise) => promise });
+  await install();
+  assert.ok([...saved].some((url) => url.includes('/tmp_recorder/app.js')));
+  assert.ok(![...saved].some((url) => url.includes(unavailable)));
+  unavailable = '/tmp_recorder/app.js';
+  saved.clear();
+  await assert.rejects(install(), /Unvollständige App-Datei/);
+  assert.equal(activate.mock.callCount(), 1);
+  assert.equal(saved.size, 0);
+});
 
 const videoBytes = Uint8Array.from({ length: 100 }, (_, index) => index);
 

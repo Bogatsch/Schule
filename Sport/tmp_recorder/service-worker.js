@@ -1,6 +1,6 @@
 const CACHE_PREFIX = 'sportkamera-shell-';
 const GUIDE_CACHE_PREFIX = 'sportkamera-guides-';
-const CACHE_VERSION = 'v65';
+const CACHE_VERSION = 'v66';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const GUIDE_CACHE_NAME = `${GUIDE_CACHE_PREFIX}store`;
 
@@ -8,35 +8,26 @@ const GUIDE_CACHE_NAME = `${GUIDE_CACHE_PREFIX}store`;
 const APP_SHELL = Object.freeze([
   './',
   './index.html',
-  './styles.css?v=41',
   './styles.css?v=48',
-  './annotation.js',
-  './annotation.js?v=27',
   './annotation.js?v=29',
-  './media-store.js',
   './media-store.js?v=33',
-  './teacher-auth.js',
-  './teacher-auth.js?v=29',
-  './teacher-auth.js?v=30',
-  './teacher-auth.js?v=31',
   './teacher-auth.js?v=32',
-  './media-utils.js',
-  './media-utils.js?v=26',
-  './media-utils.js?v=29',
-  './media-utils.js?v=37',
-  './media-utils.js?v=38',
   './media-utils.js?v=39',
-  './video-converter.js',
   './video-converter.js?v=35',
-  './zip-utils.js',
   './zip-utils.js?v=33',
+  './app.js?v=57',
+  './startup.js?v=1',
+  './pages/leitbilder/guide-tree.js?v=e354de49'
+]);
+
+// Eine fehlende Zusatzdatei darf die Wiederherstellung der Kamera nicht blockieren.
+const EXTRA_FILES = Object.freeze([
   './vendor/mediabunny/mediabunny-1.55.2.min.js?v=1.55.2',
-  './app.js?v=56',
   './manifest.webmanifest',
+  './styles.css?v=41',
   './pages/leitbilder/index.html',
   './pages/leitbilder/styles.css?v=39',
-  './pages/leitbilder/app.js?v=42',
-  './pages/leitbilder/guide-tree.js?v=e354de49',
+  './pages/leitbilder/app.js?v=43',
   './icons/favicon-64.png',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
@@ -53,7 +44,8 @@ const GUIDE_VIDEOS = Object.freeze([
   './Videos/Spielsportarten/Volleyball/Unteres%20Zuspiel.mp4?v=b2fd72c4'
 ]);
 
-const ALLOWED_URLS = new Set(APP_SHELL.map((path) => new URL(path, self.location.href).href));
+const EXTRA_URLS = new Set(EXTRA_FILES.map((path) => new URL(path, self.location.href).href));
+const ALLOWED_URLS = new Set([...APP_SHELL.map((path) => new URL(path, self.location.href).href), ...EXTRA_URLS]);
 const GUIDE_VIDEO_URLS = new Set(GUIDE_VIDEOS.map((path) => new URL(path, self.location.href).href));
 const OFFLINE_DOCUMENT = new URL('./index.html', self.location.href).href;
 
@@ -162,13 +154,42 @@ async function pruneGuideCache() {
   );
 }
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
-  );
-});
+async function loadShellFile(url) {
+  const response = await fetch(url, { cache: 'reload' });
+  if (response.status === 200 && (await response.clone().arrayBuffer()).byteLength > 0) {
+    return response;
+  }
+
+  // GitHub Pages lieferte für einzelne Skripte HTTP 200 mit leerem Inhalt.
+  // Ein Abruf ab Byte 0 kann die vollständige, unkomprimierte Datei liefern.
+  const retry = await fetch(url, { cache: 'no-store', headers: { Range: 'bytes=0-' } });
+  const bytes = await retry.arrayBuffer();
+  const completeRange = retry.status === 206
+    && retry.headers.get('Content-Range') === `bytes 0-${bytes.byteLength - 1}/${bytes.byteLength}`;
+  if (!bytes.byteLength || (retry.status !== 200 && !completeRange)) {
+    throw new Error(`Unvollständige App-Datei: ${url}`);
+  }
+  // Cache Storage akzeptiert keine 206-Antworten.
+  const headers = new Headers(retry.headers);
+  for (const key of ['Content-Range', 'Content-Encoding', 'Content-Length', 'Vary']) headers.delete(key);
+  return new Response(bytes, { headers });
+}
+
+async function installShell() {
+  const files = await Promise.all([...ALLOWED_URLS].map(async (url) => {
+    try {
+      return [url, await loadShellFile(url)];
+    } catch (error) {
+      if (!EXTRA_URLS.has(url)) throw error;
+      return null;
+    }
+  }));
+  const cache = await caches.open(CACHE_NAME);
+  await Promise.all(files.filter(Boolean).map(([url, response]) => cache.put(url, response)));
+  await self.skipWaiting();
+}
+
+self.addEventListener('install', (event) => event.waitUntil(installShell()));
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -200,7 +221,10 @@ self.addEventListener('fetch', (event) => {
   // Navigationen werden online geladen; offline folgt die passende gecachte Seite.
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(() => (
+      fetch(request).then((response) => {
+        if (response.headers.get('Content-Length') === '0') throw new Error('Leere Seite');
+        return response;
+      }).catch(() => (
         caches.match(request, { ignoreSearch: true })
           .then((cachedResponse) => cachedResponse || caches.match(OFFLINE_DOCUMENT))
       ))
@@ -220,6 +244,6 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(request).then((cachedResponse) => cachedResponse || fetch(request))
+    caches.match(request).then((cachedResponse) => cachedResponse || loadShellFile(request.url))
   );
 });
