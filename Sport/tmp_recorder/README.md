@@ -60,6 +60,10 @@ Screenshots und Bildschirmaufnahmen durch iPadOS, andere Betriebssystemfunktione
 
 ## Anmeldung mit eigenem Passwort
 
+Vor der ersten Anmeldung erscheint der Hinweis zu Datenschutz und Haftung. **Verstanden und weiter** bestätigt die Kenntnisnahme. Die App speichert dafür nur einen Wahrheitswert im lokalen Browserprofil. Nach dem Zurücksetzen oder Löschen der Websitedaten erscheint der Hinweis erneut. Die Bestätigung ersetzt keine Rechtsgrundlage für Aufnahmen.
+
+Über **Rechtlicher Hinweis** unten rechts auf der Startseite kannst du den Text jederzeit erneut öffnen und mit **Schließen** zur Startseite zurückkehren.
+
 Beim Öffnen der App erscheint der Dialog **Anmeldung und Einstellungen**. Ist auf diesem Browserprofil noch kein eigenes Passwort vorhanden, wähle **Passwort festlegen** und gib ein Passwort mit mindestens sechs Zeichen zweimal ein. Alternativ steht **Zurücksetzen** zur Verfügung. Beim nächsten Öffnen verlangt **Anmelden** das eingerichtete Passwort.
 
 Nach der Anmeldung steht die Galerie zur Verfügung. Beim Wechsel in den Hintergrund oder beim Schließen wird der Zugang wieder gesperrt. Das Zahnrad öffnet den Dialog jederzeit erneut. Beim Update bleiben lokal gespeicherte Aufnahmen und vorhandene eigene Passwörter erhalten.

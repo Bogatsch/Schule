@@ -99,7 +99,9 @@ assert.doesNotMatch(app, /Foto aufgenommen|Video aufgenommen/, 'entfernter Aufna
 assert.doesNotMatch(html + app, /Bereit für dein Video|Bereit für dein Foto|Tippe auf den Kreis|Kamera wird vorbereitet/, 'entfernte Kamera-Hinweise sind noch vorhanden');
 assert.doesNotMatch(html + app, /capture-hint|captureHint/, 'entferntes Hinweis-Element ist noch vorhanden');
 assert.doesNotMatch(html, /<video[^>]*\scontrols(?:\s|=|>)/i, 'native Videosteuerung ist verboten');
-assert.doesNotMatch(html, /https?:\/\//i, 'HTML enthält eine externe Ressource');
+const privacyLink = '<a href="https://www.datenschutz.sachsen.de/datenschutz-in-der-schule-4059.html" target="_blank" rel="noopener noreferrer">';
+assert.ok(html.includes(privacyLink), 'Link zum sächsischen Schuldatenschutz fehlt');
+assert.doesNotMatch(html.replace(privacyLink, ''), /https?:\/\//i, 'HTML enthält eine weitere externe Adresse');
 assert.match(html, /pages\/leitbilder\/index\.html/, 'Link zur Leitbilder-Seite fehlt');
 assert.match(html, /id="comparison-button"/, 'Button für den Leitbildvergleich fehlt');
 assert.doesNotMatch(html, /class="preview-pane-label"(?![^>]*\shidden)/, 'Beschriftung verdeckt die eigene Aufnahme');
@@ -203,8 +205,8 @@ assert.match(html, /data-annotation-tool="pen"/, 'Freihandstift fehlt');
 assert.match(html, /data-annotation-tool="eraser"/, 'Radiergummi fehlt');
 assert.match(html, /data-annotation-color="#ef4f3f"/, 'Farbauswahl für Annotationen fehlt');
 assert.match(guidesHtml, /styles\.css\?v=41/, 'Leitbilder-Seite lädt ein veraltetes Stylesheet');
-assert.match(html, /styles\.css\?v=48/, 'Versionskennung gegen veraltetes App-CSS fehlt');
-assert.match(html, /app\.js\?v=57/, 'Versionskennung gegen veraltete App-Logik fehlt');
+assert.match(html, /styles\.css\?v=50/, 'Versionskennung gegen veraltetes App-CSS fehlt');
+assert.match(html, /app\.js\?v=59/, 'Versionskennung gegen veraltete App-Logik fehlt');
 assert.doesNotMatch(html, /speed-chevron|⌃/, 'Geschwindigkeitsknopf enthält noch ein Pfeilsymbol');
 assert.doesNotMatch(html, /<button id="(?:play|comparison-play)-button"[^>]*>[\s\S]*?<span>(?:Start|Pause)<\/span>/, 'Player zeigt noch Start-/Pause-Text');
 assert.match(app, /toggleComparisonPlayback/, 'unabhängige Wiedergabesteuerung des Leitbilds fehlt');
@@ -453,13 +455,13 @@ for (const [quelle, name] of [[html, 'index.html'], [guidesHtml, 'Leitbilder-Sei
     );
   }
 }
-assert.match(worker, /\.\/app\.js\?v=57/, 'aktuelle App-Logik fehlt in der statischen App-Shell');
-assert.match(worker, /\.\/styles\.css\?v=48/, 'aktuelles Stylesheet fehlt in der statischen App-Shell');
+assert.match(worker, /\.\/app\.js\?v=59/, 'aktuelle App-Logik fehlt in der statischen App-Shell');
+assert.match(worker, /\.\/styles\.css\?v=50/, 'aktuelles Stylesheet fehlt in der statischen App-Shell');
 assert.match(worker, /\.\/media-utils\.js\?v=39/, 'versionierte Hilfsfunktionen fehlen in der statischen App-Shell');
 assert.match(worker, /\.\/video-converter\.js\?v=35/, 'Videokonverter fehlt in der statischen App-Shell');
 assert.match(worker, /\.\/zip-utils\.js\?v=33/, 'ZIP-Erstellung fehlt in der statischen App-Shell');
 assert.match(worker, /\.\/vendor\/mediabunny\/mediabunny-1\.55\.2\.min\.js\?v=1\.55\.2/, 'lokaler Mediabunny-Konverter fehlt im Offline-Cache');
-assert.match(worker, /\.\/media-store\.js\?v=33/, 'versionierter Medienspeicher fehlt in der statischen App-Shell');
+assert.match(worker, /\.\/media-store\.js\?v=34/, 'versionierter Medienspeicher fehlt in der statischen App-Shell');
 assert.match(worker, /\.\/teacher-auth\.js\?v=32/, 'versionierte lokale Anmeldung fehlt in der statischen App-Shell');
 assert.match(
   worker,

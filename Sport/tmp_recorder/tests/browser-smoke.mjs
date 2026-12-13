@@ -456,12 +456,24 @@ try {
     request.onsuccess = () => { request.result.close(); resolve(true); };
   })`);
   await navigate();
-  await waitFor(`document.querySelector('#account-dialog').open
-    && !document.querySelector('#account-setup-step').hidden`);
+  await waitFor(`document.querySelector('#legal-notice').open`);
+  assert.equal(await evaluate(`document.querySelector('#legal-notice-info a').href`),
+    'https://www.datenschutz.sachsen.de/datenschutz-in-der-schule-4059.html');
   assert.deepEqual(recoveredModules, emptyModules);
   emptyModules.clear();
   assert.equal(await evaluate(`document.querySelector('#startup-status') === null`), true);
   results.push('Automatische Wiederherstellung nach leeren Skriptantworten');
+  assert.equal(await evaluate(`document.querySelector('#account-dialog').open`), false);
+  assert.match(await evaluate(`document.querySelector('#legal-notice').textContent`), /auf eigene Gefahr[\s\S]*DSGVO[\s\S]*keine Haftung/);
+  await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', windowsVirtualKeyCode: 27 });
+  await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', windowsVirtualKeyCode: 27 });
+  assert.equal(await evaluate(`document.querySelector('#legal-notice').open`), true);
+  await click('#legal-notice-confirm');
+  await waitFor(`document.querySelector('#account-dialog').open
+    && !document.querySelector('#account-setup-step').hidden`);
+  await reload({ keepLoginOpen: true });
+  assert.equal(await evaluate(`document.querySelector('#legal-notice').open || document.querySelector('.app-shell').inert`), false);
+  results.push('Rechtlicher Hinweis vor der Anmeldung und nur bis zur ersten Bestätigung');
   assert.deepEqual(await evaluate(`new Promise((resolve, reject) => {
     const request = indexedDB.open('sportkamera-media-idb-v1');
     request.onerror = () => reject(request.error);
@@ -499,7 +511,7 @@ try {
     videoButtons: document.querySelectorAll('[data-start-mode="video"]').length,
     delayButtons: document.querySelectorAll('#delay-entry').length,
     guideLinks: document.querySelectorAll('.guide-entry').length,
-    externalResources: [...document.querySelectorAll('[src],[href]')]
+    externalResources: [...document.querySelectorAll('[src],[href]:not(a)')]
       .map((node) => node.src || node.href)
       .filter((url) => /^https?:/.test(url) && !url.startsWith(location.origin)),
     horizontalOverflow: document.documentElement.scrollWidth > innerWidth
@@ -516,6 +528,14 @@ try {
   results.push('Startansicht, HTTPS/localhost-Kontext und lokale Ressourcen');
 
   const portraitScreenshot = await screenshot('start-portrait.png');
+
+  await click('#legal-notice-open');
+  assert.equal(await evaluate(`document.querySelector('#legal-notice').open`), true);
+  assert.equal(await evaluate(`document.querySelector('#legal-notice-info a').getClientRects().length > 0`), true);
+  assert.equal(await evaluate(`document.querySelector('#legal-notice-confirm').textContent`), 'Schließen');
+  await click('#legal-notice-confirm');
+  assert.equal(await evaluate(`document.querySelector('dialog[open]') === null`), true);
+  results.push('Rechtlichen Hinweis auf der Startseite erneut öffnen und schließen');
 
   await click('.guide-entry');
   await waitFor(`document.title === 'Leitbilder | Sportkamera'
@@ -1030,6 +1050,10 @@ try {
     await navigate(appUrl);
     assert.equal(await evaluate(`document.title`), 'Sportkamera');
     assert.equal(await evaluate(`document.body.dataset.view`), 'start');
+    await waitFor(`document.querySelector('#legal-notice').open`);
+    await click('#legal-notice-confirm');
+    await waitFor(`document.querySelector('#account-dialog').open`);
+    results.push('Nach dem Komplett-Reset erscheint der Hinweis auch offline erneut');
   } finally {
     await new Promise((resolve, reject) => {
       webServer.once('error', reject);
@@ -1089,11 +1113,21 @@ try {
   assert.deepEqual(mobileLayout.viewport, [390, 844]);
   assert.ok(mobileLayout.modeButtons.every(({ width, height }) => width >= 44 && height >= 44));
   const mobileScreenshot = await screenshot('start-mobile.png');
+  const noticePosition = await evaluate(`(() => {
+    const link = document.querySelector('#legal-notice-open');
+    const { left, right, top, bottom } = link.getBoundingClientRect();
+    return {
+      aligned: innerWidth - right < 40 && left > 0 && bottom <= innerHeight && innerHeight - bottom < 32,
+      clear: top >= document.querySelector('.guide-entry').getBoundingClientRect().bottom
+    };
+  })()`);
+  assert.deepEqual(noticePosition, { aligned: true, clear: true });
   await click('[data-start-mode="photo"]');
   await waitFor(`document.body.dataset.view === 'camera'
     && !document.querySelector('#capture-button').disabled
     && document.querySelector('#live-video').videoWidth > 0`);
   assert.equal(await evaluate(`document.documentElement.scrollWidth > innerWidth`), false);
+  assert.equal(await evaluate(`document.querySelector('#legal-notice-open').getClientRects().length`), 0);
   const mobileCameraScreenshot = await screenshot('camera-mobile.png');
   await click('#capture-button');
   await waitFor(`document.body.dataset.view === 'preview' && document.querySelector('#photo-preview').src.startsWith('blob:')`);

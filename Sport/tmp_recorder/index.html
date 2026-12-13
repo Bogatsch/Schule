@@ -15,11 +15,24 @@
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="64x64" href="./icons/favicon-64.png">
-    <link rel="stylesheet" href="./styles.css?v=48">
-    <script type="module" src="./app.js?v=57"></script>
+    <link rel="stylesheet" href="./styles.css?v=50">
+    <script type="module" src="./app.js?v=59"></script>
     <script type="module" src="./startup.js?v=1"></script>
   </head>
   <body data-view="start">
+    <dialog id="legal-notice" class="account-dialog" aria-labelledby="legal-notice-title" aria-describedby="legal-notice-risk legal-notice-liability legal-notice-info">
+      <div class="account-dialog-shell">
+        <header>
+          <p class="eyebrow">Rechtlicher Hinweis</p>
+          <h2 id="legal-notice-title">Datenschutz und Haftung</h2>
+        </header>
+        <p id="legal-notice-risk" class="dialog-copy"><strong>Du nutzt die Sportkamera auf eigene Gefahr.</strong> Prüfe vor jeder Aufnahme, ob du die abgebildeten Personen fotografieren oder filmen und die Aufnahmen für den vorgesehenen Zweck verwenden darfst.</p>
+        <p id="legal-notice-liability" class="dialog-copy">Für Verstöße gegen die Datenschutz-Grundverordnung (DSGVO), die Nutzerinnen und Nutzer allein zu verantworten haben, übernimmt der Ersteller keine Haftung. Gesetzliche Haftungspflichten bleiben unberührt.</p>
+        <p id="legal-notice-info" class="dialog-copy">Genauere Informationen zur erlaubten Nutzung der Anwendung im Unterricht findest du unter <a href="https://www.datenschutz.sachsen.de/datenschutz-in-der-schule-4059.html" target="_blank" rel="noopener noreferrer">Datenschutz in der Schule</a> (Sachsen, öffnet in einem neuen Tab).</p>
+        <button id="legal-notice-confirm" class="primary-action" type="button">Verstanden und weiter</button>
+      </div>
+    </dialog>
+
     <div class="app-shell">
       <a class="skip-link" href="#main-content">Zum Inhalt springen</a>
       <header class="topbar" aria-label="App-Kopfzeile">
@@ -360,6 +373,14 @@
           </div>
         </section>
       </main>
+
+      <button id="legal-notice-open" class="legal-notice-link" type="button" aria-haspopup="dialog" aria-controls="legal-notice">
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <circle cx="10" cy="10" r="8"></circle>
+          <path d="M10 9v5M10 6v.2" stroke-linecap="round"></path>
+        </svg>
+        Rechtlicher Hinweis
+      </button>
 
       <dialog id="delay-dialog" class="delay-dialog" aria-labelledby="delay-dialog-title">
         <div class="delay-dialog-shell">

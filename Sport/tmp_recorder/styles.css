@@ -79,6 +79,37 @@ button:disabled {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
+body[data-view="start"] .app-shell {
+  display: flex;
+  flex-direction: column;
+}
+
+.legal-notice-link {
+  display: none;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  margin: auto clamp(0.5rem, 2vw, 2rem) 0.5rem auto;
+  padding: 0.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+body[data-view="start"] .legal-notice-link {
+  display: inline-flex;
+}
+
+.legal-notice-link:hover,
+.legal-notice-link:focus-visible {
+  color: var(--teal-2);
+}
+
 .topbar {
   display: flex;
   align-items: center;
@@ -1936,6 +1967,12 @@ input.gallery-card-selection {
   margin: 0;
   color: var(--muted);
   line-height: 1.55;
+}
+
+#legal-notice-info a {
+  color: var(--teal-2);
+  font-weight: 700;
+  text-underline-offset: 0.18em;
 }
 
 .account-panel,

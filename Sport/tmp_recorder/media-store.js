@@ -13,6 +13,7 @@ const IDB_METADATA_STORE = 'metadata';
 const IDB_BLOB_STORE = 'media';
 const IDB_SETTINGS_STORE = 'settings';
 const IDB_BACKEND_KEY = 'storage-backend';
+const NOTICE_KEY = 'legal-notice-v1';
 
 const MIME_EXTENSIONS = Object.freeze({
   'image/jpeg': 'jpg',
@@ -124,8 +125,22 @@ function openMediaDatabase() {
   return mediaDatabasePromise;
 }
 
-export async function prepareMediaStore() {
-  if (hasIndexedDbBackend()) await openMediaDatabase();
+export async function hasAcknowledgedNotice() {
+  if (!hasIndexedDbBackend()) return false;
+  const database = await openMediaDatabase();
+  const transaction = database.transaction(IDB_SETTINGS_STORE, 'readonly');
+  const [acknowledged] = await Promise.all([
+    requestResult(transaction.objectStore(IDB_SETTINGS_STORE).get(NOTICE_KEY)),
+    transactionCompletion(transaction)
+  ]);
+  return acknowledged === true;
+}
+
+export async function acknowledgeNotice() {
+  const database = await openMediaDatabase();
+  const transaction = database.transaction(IDB_SETTINGS_STORE, 'readwrite');
+  transaction.objectStore(IDB_SETTINGS_STORE).put(true, NOTICE_KEY);
+  await transactionCompletion(transaction);
 }
 
 function transactionCompletion(transaction) {

@@ -22,16 +22,17 @@ import { convertWebMToMp4, isWebMVideo } from './video-converter.js?v=35';
 import { createZip } from './zip-utils.js?v=33';
 import { GUIDE_TREE } from './pages/leitbilder/guide-tree.js?v=e354de49';
 import {
+  acknowledgeNotice,
   deleteMedia,
   getMedia,
   getStorageEstimate,
+  hasAcknowledgedNotice,
   isMediaStoreSupported,
   listMedia,
-  prepareMediaStore,
   requestPersistentStorage,
   resetMediaStore,
   saveMedia
-} from './media-store.js?v=33';
+} from './media-store.js?v=34';
 import {
   authenticateWithPlatform,
   enrollPlatformCredential,
@@ -3373,19 +3374,45 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+async function showFirstUseNotice() {
+  const shell = document.querySelector('.app-shell');
+  const dialog = document.querySelector('#legal-notice');
+  const confirm = document.querySelector('#legal-notice-confirm');
+  const preventCancel = (event) => event.preventDefault();
+  shell.inert = true;
+  try {
+    if (await hasAcknowledgedNotice().catch(() => false)) return;
+    dialog.addEventListener('cancel', preventCancel);
+    showModal(dialog);
+    await new Promise((resolve) => confirm.addEventListener('click', resolve, { once: true }));
+    confirm.disabled = true;
+    try {
+      await acknowledgeNotice();
+    } catch {
+      elements.environmentStatus.textContent = 'Die Bestätigung konnte nicht gespeichert werden. Der Hinweis erscheint beim nächsten Öffnen erneut.';
+    }
+  } finally {
+    closeModal(dialog);
+    dialog.removeEventListener('cancel', preventCancel);
+    confirm.disabled = false;
+    confirm.textContent = 'Schließen';
+    confirm.addEventListener('click', () => closeModal(dialog));
+    document.querySelector('#legal-notice-open').addEventListener('click', () => showModal(dialog));
+    shell.inert = false;
+  }
+}
+
 function initialize() {
   cleanupMedia({ nextView: 'start' });
   teacherMode = false;
   teacherAuthReady = false;
   elements.settingsButton.disabled = true;
   updateProtectedAccessUI();
-  prepareMediaStore().catch(() => {
-    elements.environmentStatus.textContent = 'Der lokale Medienspeicher konnte nicht aktualisiert werden. Bitte öffne die App erneut.';
-  });
-  preloadTeacherAuth().then(() => {
+  showFirstUseNotice().then(() => preloadTeacherAuth()).then(() => {
     teacherAuthReady = true;
     elements.settingsButton.disabled = false;
-    if (document.visibilityState === 'visible' && document.body.dataset.view === 'start') {
+    if (document.visibilityState === 'visible' && document.body.dataset.view === 'start'
+      && !document.querySelector('#legal-notice').open) {
       openAccountDialog();
     }
   }).catch(() => {

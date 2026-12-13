@@ -1,6 +1,6 @@
 const CACHE_PREFIX = 'sportkamera-shell-';
 const GUIDE_CACHE_PREFIX = 'sportkamera-guides-';
-const CACHE_VERSION = 'v66';
+const CACHE_VERSION = 'v69';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const GUIDE_CACHE_NAME = `${GUIDE_CACHE_PREFIX}store`;
 
@@ -8,14 +8,14 @@ const GUIDE_CACHE_NAME = `${GUIDE_CACHE_PREFIX}store`;
 const APP_SHELL = Object.freeze([
   './',
   './index.html',
-  './styles.css?v=48',
+  './styles.css?v=50',
   './annotation.js?v=29',
-  './media-store.js?v=33',
+  './media-store.js?v=34',
   './teacher-auth.js?v=32',
   './media-utils.js?v=39',
   './video-converter.js?v=35',
   './zip-utils.js?v=33',
-  './app.js?v=57',
+  './app.js?v=59',
   './startup.js?v=1',
   './pages/leitbilder/guide-tree.js?v=e354de49'
 ]);
